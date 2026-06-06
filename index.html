@@ -174,10 +174,10 @@
       </div>
       <div class="corner">
         <strong>OrbitControls</strong> rotate / zoom / pan<br />
-        modalità automatica: la rete apre una nuova traccia ogni 30s<br />
+        webcam sempre attiva: la rete registra una nuova traccia ogni 30s<br />
         le tracce simili si riconoscono in nodi residui
       </div>
-      <div id="startHint">traccia automatica in attesa</div>
+      <div id="startHint">webcam in ascolto</div>
       <canvas id="handOverlayCanvas" width="320" height="240"></canvas>
       <div id="stats">idle signal pending</div>
       <div class="glitch"></div>
@@ -1357,7 +1357,7 @@
 
         setStoredTraceOpacity(0.42);
         controls.autoRotate = true;
-        stopWebcamTracking();
+        setHandOverlayVisible(false);
         scheduleAutoTrace(autoTraceSystem.delay);
       }
 
@@ -1368,7 +1368,7 @@
         setStoredTraceOpacity(0.42);
         if (startHint) startHint.textContent = message;
         controls.autoRotate = true;
-        stopWebcamTracking();
+        setHandOverlayVisible(false);
         scheduleAutoTrace(autoTraceSystem.delay);
       }
 
@@ -2026,7 +2026,7 @@
       }
 
       async function startTraceSession() {
-        if (traceSystem.enabled || traceSystem.recording || webcamTracking.active || autoTraceSystem.running) {
+        if (traceSystem.enabled || traceSystem.recording || autoTraceSystem.running) {
           return;
         }
         autoTraceSystem.running = true;
@@ -2049,10 +2049,14 @@
           startHint.textContent = "traccia automatica // cerca la mano";
         }
         try { await soundEngine.start(); } catch (error) { console.warn("Audio start failed", error); }
-        await initWebcamTracking();
+        if (!webcamTracking.active) {
+          await initWebcamTracking();
+        }
         autoTraceSystem.running = false;
         if (!webcamTracking.active && !traceSystem.recording) {
           cancelEmptyTraceSession("webcam non disponibile");
+        } else if (startHint) {
+          startHint.textContent = "traccia automatica // mostra la mano";
         }
       }
 
@@ -2069,7 +2073,10 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       });
 
-      scheduleAutoTrace(autoTraceSystem.initialDelay);
+      // La webcam resta sempre attiva: il ciclo automatico abilita solo la registrazione della traccia.
+      initWebcamTracking().finally(() => {
+        scheduleAutoTrace(autoTraceSystem.initialDelay);
+      });
 
       // Seed the presence position near the center without creating an initial network.
       mouse.set(0, 0);
